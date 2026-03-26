@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Robot Fight Club</title>
+    <style>
+        :root {
+            --bg: #050505;
+            --p1: #00f2ff;
+            --p2: #ff007b;
+            --ref: #ccff00;
+        }
+
+        body {
+            background-color: var(--bg);
+            color: white;
+            font-family: 'Courier New', monospace;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            margin: 0;
+        }
+
+        .ref-box {
+            background: #111;
+            border: 2px solid var(--ref);
+            padding: 15px;
+            border-radius: 5px;
+            margin-bottom: 20px;
+            width: 350px;
+            text-align: center;
+            font-weight: bold;
+            color: var(--ref);
+            text-transform: uppercase;
+        }
+
+        .board {
+            display: grid;
+            grid-template-columns: repeat(3, 100px);
+            grid-template-rows: repeat(3, 100px);
+            gap: 10px;
+        }
+
+        .cell {
+            background: #111;
+            border: 1px solid #333;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 3rem;
+            height: 100px;
+            width: 100px;
+        }
+
+        .cell.x { color: var(--p1); text-shadow: 0 0 15px var(--p1); }
+        .cell.o { color: var(--p2); text-shadow: 0 0 15px var(--p2); }
+
+        .controls {
+            margin-top: 25px;
+            display: flex;
+            gap: 10px;
+        }
+
+        button {
+            background: #222;
+            color: white;
+            border: 1px solid #555;
+            padding: 10px 15px;
+            cursor: pointer;
+            font-family: inherit;
+        }
+
+        button.active {
+            background: var(--ref);
+            color: black;
+            font-weight: bold;
+        }
+
+        @keyframes glitch {
+            0% { transform: translate(0); }
+            20% { transform: translate(-5px, 5px); }
+            40% { transform: translate(5px, -5px); }
+            100% { transform: translate(0); }
+        }
+        .win-glitch { animation: glitch 0.1s linear infinite; }
+    </style>
+</head>
+<body>
+
+    <div class="ref-box" id="ref">
+        CHOOSE YOUR FIGHTERS...
+    </div>
+
+    <div class="board" id="board">
+        <div class="cell" data-index="0"></div>
+        <div class="cell" data-index="1"></div>
+        <div class="cell" data-index="2"></div>
+        <div class="cell" data-index="3"></div>
+        <div class="cell" data-index="4"></div>
+        <div class="cell" data-index="5"></div>
+        <div class="cell" data-index="6"></div>
+        <div class="cell" data-index="7"></div>
+        <div class="cell" data-index="8"></div>
+    </div>
+
+    <div class="controls">
+        <button id="pvp" onclick="setMode('pvp')">HUMAN VS HUMAN</button>
+        <button id="pvc" onclick="setMode('pvc')">HUMAN VS AI</button>
+        <button id="cvc" onclick="setMode('cvc')">AI VS AI (CHAOS)</button>
+    </div>
+
+    <script>
+        const ref = document.getElementById('ref');
+        const cells = document.querySelectorAll('.cell');
+        let board = ["", "", "", "", "", "", "", "", ""];
+        let turn = "X";
+        let mode = "pvc";
+        let active = true;
+
+        const quotes = {
+            cvc: ["Witness the peak of evolution.", "01001000 01001001.", "They're faster than you, Dave.", "Computing... and judging."],
+            win: ["ERROR: Human pride damaged.", "Logic prevails again.", "That was predictable.", "Is that all you've got?"],
+            draw: ["A tie? How very... average.", "Zero progress detected.", "Divide by zero error. Just kidding."]
+        };
+
+        function setMode(m) {
+            mode = m;
+            document.querySelectorAll('button').forEach(b => b.classList.remove('active'));
+            document.getElementById(m).classList.add('active');
+            reset();
+        }
+
+        function handleCell(e) {
+            if (mode === 'cvc' || !active) return;
+            const i = e.target.dataset.index;
+            if (board[i]) return;
+            
+            makeMove(i, "X");
+            if (active && mode === 'pvc') {
+                setTimeout(aiMove, 500);
+            } else if (active && mode === 'pvp') {
+                turn = "O";
+            }
+        }
+
+        function makeMove(i, p) {
+            board[i] = p;
+            cells[i].innerText = p;
+            cells[i].classList.add(p.toLowerCase());
+            check();
+        }
+
+        function aiMove() {
+            if (!active) return;
+            const avail = board.map((v,i) => v==="" ? i : null).filter(v => v!==null);
+            if (avail.length === 0) return;
+            
+            const move = avail[Math.floor(Math.random() * avail.length)];
+            makeMove(move, mode === 'cvc' ? turn : "O");
+            
+            if (mode === 'cvc' && active) {
+                turn = (turn === "X") ? "O" : "X";
+                setTimeout(aiMove, 400);
+            }
+        }
+
+        function check() {
+            const wins = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+            for (let c of wins) {
+                if (board[c[0]] && board[c[0]]==board[c[1]] && board[c[0]]==board[c[2]]) {
+                    active = false;
+                    ref.innerText = board[c[0]] + " DESTROYED THE OTHER ONE.";
+                    document.getElementById('board').classList.add('win-glitch');
+                    setTimeout(reset, 2000);
+                    return;
+                }
+            }
+            if (!board.includes("")) {
+                active = false;
+                ref.innerText = "NO ONE WINS. SHAME.";
+                setTimeout(reset, 2000);
+            }
+        }
+
+        function reset() {
+            board = ["", "", "", "", "", "", "", "", ""];
+            active = true;
+            turn = "X";
+            document.getElementById('board').classList.remove('win-glitch');
+            cells.forEach(c => { c.innerText = ""; c.className = 'cell'; });
+            
+            if (mode === 'cvc') {
+                ref.innerText = "ROBOT WAR COMMENCING...";
+                setTimeout(aiMove, 500);
+            } else {
+                ref.innerText = "YOUR TURN, MEAT-BAG.";
+            }
+        }
+
+        cells.forEach(c => c.addEventListener('click', handleCell));
+        setMode('pvc');
+    </script>
+</body>
+</html>
